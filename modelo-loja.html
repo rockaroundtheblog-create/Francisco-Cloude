@@ -47,7 +47,7 @@ h1 .sub{display:block;font-size:.42em;color:var(--laranja);letter-spacing:.06em;
 .vend a{color:var(--pele)}
 .estilos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 14px;padding-top:14px;border-top:1px solid #3b3a33}
 .estilos .rotulo{flex-basis:100%;text-align:center;font-family:var(--display);font-size:18px;letter-spacing:.04em;color:var(--petroleo);margin-bottom:2px}
-.estilos .rotulo+.tab~.rotulo,.estilos .tab+.rotulo{margin-top:10px}
+.estilos .tab.mais{border-style:dashed;color:var(--nevoa)}
 .tab{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--creme);background:transparent;color:var(--creme);border-radius:999px;padding:4px 13px;cursor:pointer}
 .tab:hover{background:rgba(238,241,220,.1)}
 .tab[aria-pressed="true"]{background:var(--petroleo);border-color:var(--petroleo)}
@@ -124,7 +124,7 @@ details.envio pre{white-space:pre-wrap;font:13px/1.55 var(--mono);color:var(--cr
 <script>
 const D=/*DADOS*/null;
 const $=id=>document.getElementById(id);
-let genero=null, estilo=null;
+let estilo=null, maisStyles=false;
 const money=(v,c)=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:c||"EUR"}).format(v)}catch{return v+" "+c}};
 // "novo" = posto a venda nos ultimos 7 dias
 const NOVO=7*864e5;
@@ -139,28 +139,29 @@ function render(){
   botoes();
   lista();
 }
-// 1.a linha: generos do Discogs (Rock, Pop, Latin...); 2.a linha: os styles do genero escolhido
+// botoes "Style": usam os Styles do Discogs (Soul, Beat, Garage Rock...), e nao o campo Genre.
+// Primeiro os styles com 2 ou mais discos; os de um so disco aparecem com "More".
+// Disco sem nenhum style no Discogs: usa o Genre dele (Pop, Latin...); sem os dois, "Other".
+const SEM="Other";
+const stylesDe=i=>i.styles.length?i.styles:i.generos.length?i.generos:[SEM];
 function botoes(){
   const E=$("estilos");E.innerHTML="";
-  const linha=(rotulo,mapa,sel,total,escolher)=>{
-    const rot=document.createElement("div");rot.className="rotulo";rot.textContent=rotulo;E.append(rot);
-    const botao=(k,txt,n)=>{const x=document.createElement("button");x.className="tab";x.type="button";x.setAttribute("aria-pressed",k===sel);
-      x.append(txt);const sm=document.createElement("small");sm.textContent=n;x.append(sm);x.onclick=()=>{escolher(k);botoes();lista()};E.append(x)};
-    botao(null,"All",total);
-    [...mapa.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([k,n])=>botao(k,k,n));
-  };
-  const cg=new Map();for(const i of D.itens)for(const g of i.generos)cg.set(g,(cg.get(g)||0)+1);
-  if(genero&&!cg.has(genero))genero=null;
-  linha("Genre",cg,genero,D.itens.length,k=>{genero=k;estilo=null});
-  if(genero){
-    const doG=D.itens.filter(i=>i.generos.includes(genero));
-    const cs=new Map();for(const i of doG)for(const s of i.styles)cs.set(s,(cs.get(s)||0)+1);
-    if(cs.size>1)linha("Style",cs,estilo,doG.length,k=>{estilo=k});
-  }
+  const rot=document.createElement("div");rot.className="rotulo";rot.textContent="Style";E.append(rot);
+  const cs=new Map();for(const i of D.itens)for(const s of stylesDe(i))cs.set(s,(cs.get(s)||0)+1);
+  if(estilo&&!cs.has(estilo))estilo=null;
+  const botao=(k,txt,n)=>{const x=document.createElement("button");x.className="tab";x.type="button";x.setAttribute("aria-pressed",k===estilo);
+    x.append(txt);const sm=document.createElement("small");sm.textContent=n;x.append(sm);x.onclick=()=>{estilo=k;botoes();lista()};E.append(x)};
+  botao(null,"All",D.itens.length);
+  // "Other" fica sempre no fim
+  const ord=[...cs.entries()].sort((a,b)=>(a[0]===SEM)-(b[0]===SEM)||b[1]-a[1]||a[0].localeCompare(b[0]));
+  const raros=ord.filter(([k,n])=>n===1&&k!==SEM&&k!==estilo);
+  ord.filter(e=>maisStyles||!raros.includes(e)).forEach(([k,n])=>botao(k,k,n));
+  if(raros.length){const m=document.createElement("button");m.className="tab mais";m.type="button";m.setAttribute("aria-expanded",maisStyles);
+    m.textContent=maisStyles?"Show less":`More (${raros.length})`;m.onclick=()=>{maisStyles=!maisStyles;botoes()};E.append(m)}
 }
 function lista(){
   const f=$("filtro").value.trim().toLowerCase();
-  let it=D.itens.filter(i=>(!genero||i.generos.includes(genero))&&(!estilo||i.styles.includes(estilo))&&
+  let it=D.itens.filter(i=>(!estilo||stylesDe(i).includes(estilo))&&
     (!f||[i.artista,i.titulo,i.editora,i.cat].join(" ").toLowerCase().includes(f)));
   const o=$("ordem").value;
   it.sort(o==="precoAsc"?(a,b)=>a.preco-b.preco:o==="precoDesc"?(a,b)=>b.preco-a.preco:o==="artista"?(a,b)=>a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo):
