@@ -91,16 +91,14 @@ if (Test-Path $ficheiro) {
     }
 }
 $agora = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-# datas exatas importadas: numero do disco -> data do anuncio mais recente
+# anuncios importados: numero do disco -> anuncios { d = data, num, p = pais de envio }, o mais recente primeiro
 $listed = @{}
 $datasPath = Join-Path $dir 'datas-listed.json'
 if (Test-Path $datasPath) {
     $txtD = Desencriptar (Ler-Texto $datasPath | ConvertFrom-Json) $chaves['DISCOGS_TOKEN']
-    if ($txtD) { foreach ($q in ($txtD | ConvertFrom-Json).PSObject.Properties) { $listed[$q.Name] = [string]$q.Value } }
+    if ($txtD) { foreach ($q in ($txtD | ConvertFrom-Json).PSObject.Properties) { $listed[$q.Name] = @($q.Value | Where-Object { $_.num }) } }
     else { Write-Warning 'datas-listed.json foi feito com outro DISCOGS_TOKEN: ignorado.' }
 }
-# a mais recente das duas datas (formato ISO: a ordem do texto e a ordem do tempo)
-function Mais-Recente($a, $b) { if (-not $a) { return $b }; if (-not $b) { return $a }; if ([string]::CompareOrdinal([string]$a, [string]$b) -ge 0) { return $a }; return $b }
 function Gravar-Pagina($dados) {
     $pacote = Encriptar ($dados | ConvertTo-Json -Depth 6 -Compress) $chaves['PROCURO_SENHA']
     $modelo = Ler-Texto (Join-Path $dir 'modelo-desejos.html')
@@ -112,7 +110,11 @@ if ($SoDatas) {
     if (-not $velho) { throw 'Nao ha pagina anterior que se consiga abrir para juntar as datas.' }
     $com = 0
     foreach ($i in $velho.itens) {
-        $i.desde = Mais-Recente $i.desde $listed[[string]$i.id]; if ($i.desde) { $com++ }
+        $todos = @($listed[[string]$i.id] | Where-Object { $_ }); $an = $todos | Select-Object -First 1
+        # se entretanto se viu um anuncio mais novo do que o importado, nao se sabe o numero dele
+        if ($an -and $i.desde -and [string]::CompareOrdinal([string]$i.desde, $an.d) -gt 0) { $an = $null }
+        if ($an) { $i.desde = $an.d }; if ($i.desde) { $com++ }
+        $i | Add-Member -NotePropertyMembers @{ anuncio = $an; anuncios = $todos } -Force
         $velho.estado.([string]$i.id).d = $i.desde
     }
     Gravar-Pagina $velho
@@ -146,7 +148,20 @@ foreach ($w in $quero) {
     }
     $n = 0; if ($s.num_for_sale) { $n = [int]$s.num_for_sale }
     $d = Data-Nova $antes[$id] $n $agora
-    if ($d -eq $agora) { $novos++ } elseif ($n -gt 0) { $d = Mais-Recente $d $listed[$id] }
+    if ($d -eq $agora) { $novos++ }
+    # anuncios importados deste disco que ainda estao a venda (os vendidos ficam de fora), com o pais de envio
+    $todos = @(); $an = $null
+    if ($n -gt 0) {
+        foreach ($x in @($listed[$id] | Where-Object { $_ })) {
+            Start-Sleep -Milliseconds ([Math]::Max(0, 1050 - $relogio.ElapsedMilliseconds)); $relogio.Restart()
+            try { $l = Pedir-Json "https://api.discogs.com/marketplace/listings/$($x.num)" } catch { continue }
+            if ($l.status -ne 'For Sale') { continue }
+            if ($l.ships_from) { $x.p = [string]$l.ships_from }
+            $todos += $x
+        }
+        # o cartao abre o mais recente, a nao ser que se tenha visto depois outro anuncio (de que nao se sabe o numero)
+        if ($todos.Count -and -not ($d -and [string]::CompareOrdinal([string]$d, $todos[0].d) -gt 0)) { $an = $todos[0]; $d = $an.d }
+    }
     $estado[$id] = [ordered]@{ n = $n; d = $d }
     if ($n -gt 0) {
         $artista = (@($b.artists | ForEach-Object { $_.name -replace '\s*\(\d+\)$', '' }) -join ' / ')
@@ -159,7 +174,7 @@ foreach ($w in $quero) {
             styles = @($(if (@($b.styles).Count) { $b.styles } else { $b.genres }) | Where-Object { $_ })
             img = [string]$b.cover_image; n = $n
             preco = $(if ($s.lowest_price) { [double]$s.lowest_price.value } else { $null }); moeda = $(if ($s.lowest_price) { [string]$s.lowest_price.currency } else { 'EUR' })
-            desde = $d; juntei = [string]$w.date_added
+            desde = $d; anuncio = $an; anuncios = @($todos); juntei = [string]$w.date_added
         }
     }
 }

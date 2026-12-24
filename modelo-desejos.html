@@ -85,6 +85,7 @@ select option{background:#111}
 .resumo b{color:var(--creme)}
 #pesquisa{max-width:100%}
 .busca{font-size:11.5px;color:var(--roxo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.todos:hover{color:var(--pele)}
 .mais{grid-column:1/-1;display:flex;justify-content:center;padding:18px 0}
 .empty{grid-column:1/-1;padding:28px;text-align:center;color:var(--nevoa)}
 .rodape{margin-top:30px;padding-top:14px;border-top:1px solid #3b3a33;text-align:center;font-size:12px;color:var(--nevoa)}
@@ -119,6 +120,7 @@ select option{background:#111}
     <div class="bar">
       <span class="info" id="info"></span>
       <input type="search" id="filtro" placeholder="Artist, title, label, style…" aria-label="Filter">
+      <select id="pais" aria-label="Ships from"></select>
       <select id="ordem" aria-label="Sort">
         <option value="novo">Newly listed</option>
         <option value="precoAsc">Lowest price</option>
@@ -133,7 +135,7 @@ select option{background:#111}
 <script>
 const C=/*CIFRA*/null;
 const $=id=>document.getElementById(id);
-let D=null, mostrarN=60; const POR_PAGINA=60;
+let D=null, paisSel="", mostrarN=60; const POR_PAGINA=60;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function abrir(senha){
   const enc=new TextEncoder();
@@ -158,10 +160,24 @@ $("sair").onclick=()=>{try{localStorage.removeItem("w45:s");sessionStorage.remov
 const money=(v,c)=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:c||"EUR"}).format(v)}catch{return v+" "+c}};
 const dia=s=>new Date(s).toLocaleString("en-GB",{day:"numeric",month:"short",year:new Date(s).getFullYear()===new Date().getFullYear()?undefined:"numeric",hour:"2-digit",minute:"2-digit"});
 const ms=s=>s?new Date(s).getTime():0;
+// pais de envio: so se sabe dos anuncios importados do Discogs; os outros discos ficam em "Unknown"
+const SEM="?";
+const paisesDe=i=>{const s=new Set((i.anuncios||[]).map(a=>a.p).filter(Boolean));return s.size?[...s]:[SEM]};
+// o anuncio que o cartao abre: o mais recente ou, com um pais escolhido, o mais recente desse pais
+const anuncioDe=i=>paisSel&&paisSel!==SEM?(i.anuncios||[]).find(a=>a.p===paisSel):i.anuncio;
+const dataDe=i=>{const a=anuncioDe(i);return a?a.d:i.desde};
+function paises(){
+  const c=new Map();for(const i of D.itens)for(const p of paisesDe(i))c.set(p,(c.get(p)||0)+1);
+  const S=$("pais");S.innerHTML="";S.append(new Option("Ships from: all","" ));
+  [...c.entries()].sort((a,b)=>(a[0]===SEM)-(b[0]===SEM)||b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([p,n])=>S.append(new Option(`${p===SEM?"Unknown":p} (${n})`,p)));
+  if(paisSel&&!c.has(paisSel))paisSel="";
+  S.value=paisSel;
+}
 function mostrar(){
   $("gerado").textContent=new Date(D.gerado).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
   const r=$("resumo");r.innerHTML="";
   const b1=document.createElement("b");b1.textContent=D.itens.length;r.append(b1,` of my ${D.total} wanted records are for sale on Discogs`);
+  paises();
   const inf=$("info");inf.textContent="";
   // a lista do proprio Discogs, com a data exata de cada anuncio
   inf.append(Object.assign(document.createElement("a"),{href:"https://www.discogs.com/shop/mywants/",target:"_blank",rel:"noopener",textContent:"Open on Discogs (exact listing dates)"}));
@@ -171,12 +187,12 @@ function lista(){
   const L=$("list");L.innerHTML="";
   const f=$("filtro").value.trim().toLowerCase(),o=$("ordem").value;
   const nome=i=>i.artista+" – "+i.titulo;
-  const it=D.itens.filter(i=>!f||[i.artista,i.titulo,i.editora,i.cat,i.styles.join(" ")].join(" ").toLowerCase().includes(f));
+  const it=D.itens.filter(i=>(!paisSel||paisesDe(i).includes(paisSel))&&(!f||[i.artista,i.titulo,i.editora,i.cat,i.styles.join(" ")].join(" ").toLowerCase().includes(f)));
   const px=(i,vazio)=>i.preco==null?vazio:i.preco;
   // "novo": primeiro os discos em que apareceram anuncios novos, do mais recente para o mais antigo;
   // depois os que ja estavam a venda quando a pagina comecou (sem data), pelos que juntei a wantlist ha menos tempo
   it.sort(o==="precoAsc"?(a,b)=>px(a,Infinity)-px(b,Infinity):o==="precoDesc"?(a,b)=>px(b,-1)-px(a,-1):o==="artista"?(a,b)=>nome(a).localeCompare(nome(b)):
-    (a,b)=>ms(b.desde)-ms(a.desde)||ms(b.juntei)-ms(a.juntei));
+    (a,b)=>ms(dataDe(b))-ms(dataDe(a))||ms(b.juntei)-ms(a.juntei));
   if(!it.length){L.innerHTML='<div class="empty">Nothing found right now.</div>';return}
   const total=it.length;
   for(const i of it.slice(0,mostrarN))L.append(cartao(i,nome(i)));
@@ -188,24 +204,27 @@ function lista(){
   }
 }
 function cartao(i,nome){
-  // abre os anuncios deste disco no Discogs, os mais recentes primeiro
-  const url="https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc";
+  // abre o proprio anuncio; se o Discogs nao deu o numero dele, abre os anuncios deste disco (os mais recentes primeiro)
+  const an=anuncioDe(i),desde=dataDe(i),url=an?"https://www.discogs.com/shop/item/"+an.num:"https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc";
   const c=document.createElement("div");c.className="card";
   const a=Object.assign(document.createElement("a"),{className:"photo",href:url,target:"_blank",rel:"noopener",title:nome});
   a.append(i.img&&!i.img.includes("spacer.gif")?Object.assign(document.createElement("img"),{src:i.img,alt:nome,loading:"lazy"}):Object.assign(document.createElement("div"),{className:"ph"}));
-  if(i.desde&&Date.now()-ms(i.desde)<1728e5){const n=document.createElement("span");n.className="badge novo";n.textContent="new";a.append(n)}
+  if(desde&&Date.now()-ms(desde)<1728e5){const n=document.createElement("span");n.className="badge novo";n.textContent="new";a.append(n)}
   const inf=document.createElement("div");inf.className="info2";
   const txt=(cls,s)=>{if(!s)return;const e=document.createElement("div");e.className=cls;e.textContent=s;inf.append(e)};
   const t=Object.assign(document.createElement("a"),{className:"tit",href:url,target:"_blank",rel:"noopener"});t.textContent=nome;inf.append(t);
   const r=document.createElement("div");r.className="row";
   const pr=document.createElement("span");pr.className="price";pr.textContent=i.preco==null?"":"from "+money(i.preco,i.moeda);
-  const q=document.createElement("span");q.className="small";q.textContent=i.n+" for sale";r.append(pr,q);inf.append(r);
-  if(i.desde)txt("left","listed "+dia(i.desde));
+  // "N for sale" abre todos os exemplares deste disco
+  const q=Object.assign(document.createElement("a"),{className:"small todos",href:"https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc",target:"_blank",rel:"noopener",textContent:i.n+" for sale"});r.append(pr,q);inf.append(r);
+  if(desde)txt("left","listed "+dia(desde));
+  if(an&&an.p)txt("small","Ships from "+an.p);
   txt("small",[i.editora,i.cat,i.ano].filter(Boolean).join(" · "));
   txt("small",i.formato);
   txt("busca",i.styles.join(", "));
   c.append(a,inf);return c;
-}$("ordem").addEventListener("change",()=>{mostrarN=POR_PAGINA;lista()});
+}$("pais").addEventListener("change",()=>{paisSel=$("pais").value;mostrarN=POR_PAGINA;lista()});
+$("ordem").addEventListener("change",()=>{mostrarN=POR_PAGINA;lista()});
 $("filtro").addEventListener("input",()=>{mostrarN=POR_PAGINA;lista()});
 if(!C){$("erro").textContent="This page is the template. Run desejos.ps1 to build desejos.html."}
 else{let s=null,l=false;try{s=localStorage.getItem("w45:s");l=!!s;s=s||sessionStorage.getItem("w45:s")}catch{};if(s){$("lembrar").checked=l;entrar(s,l)}}
