@@ -4,7 +4,7 @@
    So faz isto na app instalada: quem visita o site no browser ve-o como sempre, sem convite para instalar. */
 (()=>{
 addEventListener("beforeinstallprompt",e=>e.preventDefault());
-if(!matchMedia("(display-mode: standalone)").matches)return;
+if(!matchMedia("(display-mode: standalone)").matches&&!navigator.userAgent.includes("App45Records"))return;   // App45Records: a app Android (apk.yml)
 const css=`
 #app-nav,#app-filtros{display:none}
 #app-rede{position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:40;background:#f1e49c;color:#000;font:600 12.5px/1.3 "IBM Plex Sans",system-ui,sans-serif;border-radius:999px;padding:5px 14px;white-space:nowrap}
