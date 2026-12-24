@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="color-scheme" content="only light">
 <title>45 Records · Discogs Wants</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Pagina privada: discos da wantlist do Discogs que estao a venda. Os dados vem encriptados (AES-256-CBC + HMAC-SHA256,
@@ -153,7 +156,7 @@ async function entrar(senha,lembrar){
 $("porta").addEventListener("submit",e=>{e.preventDefault();entrar($("senha").value,$("lembrar").checked)});
 $("sair").onclick=()=>{try{localStorage.removeItem("w45:s");sessionStorage.removeItem("w45:s")}catch{};location.reload()};
 const money=(v,c)=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:c||"EUR"}).format(v)}catch{return v+" "+c}};
-const dia=s=>new Date(s).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const dia=s=>new Date(s).toLocaleString("en-GB",{day:"numeric",month:"short",year:new Date(s).getFullYear()===new Date().getFullYear()?undefined:"numeric",hour:"2-digit",minute:"2-digit"});
 const ms=s=>s?new Date(s).getTime():0;
 function mostrar(){
   $("gerado").textContent=new Date(D.gerado).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
@@ -197,7 +200,7 @@ function cartao(i,nome){
   const r=document.createElement("div");r.className="row";
   const pr=document.createElement("span");pr.className="price";pr.textContent=i.preco==null?"":"from "+money(i.preco,i.moeda);
   const q=document.createElement("span");q.className="small";q.textContent=i.n+" for sale";r.append(pr,q);inf.append(r);
-  if(i.desde)txt("left","new listing "+dia(i.desde));
+  if(i.desde)txt("left","listed "+dia(i.desde));
   txt("small",[i.editora,i.cat,i.ano].filter(Boolean).join(" · "));
   txt("small",i.formato);
   txt("busca",i.styles.join(", "));
