@@ -26,6 +26,8 @@ on:
       - 'index.html'
       - 'procuro.ps1'
       - 'modelo-procuro.html'
+      - 'desejos.ps1'
+      - 'modelo-desejos.html'
 
 permissions:
   contents: write
@@ -52,18 +54,21 @@ jobs:
         id: modo
         shell: bash
         run: |
-          modo=completo; privada=sim
+          modo=completo; privada=sim; desejos=sim
           if [ "${{ github.event_name }}" = "push" ]; then
             mudou=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null || echo "leiloes.ps1")
             echo "Ficheiros carregados: $mudou"
             if ! echo "$mudou" | grep -qE '^(leiloes\.ps1|config\.json)$'; then modo=rapido; fi
             # a pagina privada refaz as pesquisas sempre que muda o seu programa (procuro.ps1)
             if [ "$modo" = "rapido" ] && ! echo "$mudou" | grep -qE '^procuro\.ps1$'; then privada=nao; fi
+            # o mesmo para a pagina dos desejos do Discogs (desejos.ps1): demora uns 25 minutos
+            if [ "$modo" = "rapido" ] && ! echo "$mudou" | grep -qE '^desejos\.ps1$'; then desejos=nao; fi
           fi
           echo "Modo: $modo"
           echo "Pagina privada: $privada"
           echo "modo=$modo" >> "$GITHUB_OUTPUT"
           echo "privada=$privada" >> "$GITHUB_OUTPUT"
+          echo "desejos=$desejos" >> "$GITHUB_OUTPUT"
 
       - name: Procurar leiloes e gerar a pagina
         if: steps.modo.outputs.modo == 'completo'
@@ -114,6 +119,18 @@ jobs:
           if (-not $env:PROCURO_SENHA) { Write-Host "Sem PROCURO_SENHA: a pagina privada nao e gerada."; exit 0 }
           .\procuro.ps1 -Saida procuro.html
 
+      # pagina privada com os discos da wantlist do Discogs que estao a venda (mesma palavra-passe)
+      - name: Gerar a pagina dos desejos (wantlist do Discogs)
+        if: steps.modo.outputs.desejos == 'sim'
+        shell: powershell
+        continue-on-error: true
+        env:
+          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+          PROCURO_SENHA: ${{ secrets.PROCURO_SENHA }}
+        run: |
+          if (-not $env:PROCURO_SENHA) { Write-Host "Sem PROCURO_SENHA: a pagina dos desejos nao e gerada."; exit 0 }
+          .\desejos.ps1 -Saida desejos.html
+
       # o site e preparado ANTES de mexer no git: publica sempre as paginas acabadas de gerar
       - name: Preparar o site (so as paginas e o dominio)
         shell: bash
@@ -122,6 +139,7 @@ jobs:
           cp index.html _site/index.html
           if [ -f loja.html ]; then cp loja.html _site/loja.html; fi
           if [ -f procuro.html ]; then cp procuro.html _site/procuro.html; fi
+          if [ -f desejos.html ]; then cp desejos.html _site/desejos.html; fi
           cp CNAME _site/CNAME
 
       - name: Guardar o estado (novos, caches do Discogs, paginas)
@@ -129,7 +147,7 @@ jobs:
         run: |
           git config user.name "45recordsauction-bot"
           git config user.email "actions@users.noreply.github.com"
-          for f in vistos.json discogs-cache.json discogs-discos.json lista-observados.json index.html loja.html procuro.html; do
+          for f in vistos.json discogs-cache.json discogs-discos.json lista-observados.json index.html loja.html procuro.html desejos.html; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           git commit -m "Atualizacao automatica" || echo "Nada para guardar"
@@ -138,6 +156,7 @@ jobs:
           git fetch origin main
           git rebase -X theirs origin/main || { git rebase --abort; git merge -X ours origin/main -m "Juntar atualizacoes" || git merge --abort; }
           git push || echo "Push falhou"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
