@@ -1,0 +1,154 @@
+# Constroi a app Android "45 Records" (45-records.apk).
+# A app e so uma janela para https://45recordsauction.com: nao leva chaves nem palavras-passe,
+# e o conteudo atualiza-se com o site, sem voltar a instalar.
+# Corre quando este ficheiro e carregado, ou a mao: Actions > App Android > Run workflow.
+name: App Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Escrever o codigo da app
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/com/records45/app app/res/mipmap-xxxhdpi app/res/mipmap-anydpi-v26 app/res/drawable-nodpi app/res/values
+          cp icone-192.png app/res/mipmap-xxxhdpi/icone.png
+          cp icone-maskable-512.png app/res/drawable-nodpi/disco.png
+
+          cat > app/AndroidManifest.xml <<'FIM'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.records45.app">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="45 Records" android:icon="@mipmap/icone" android:theme="@style/Tema"
+                android:allowBackup="false" android:usesCleartextTraffic="false">
+              <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+                  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale"
+                  android:windowSoftInputMode="adjustResize">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          FIM
+
+          cat > app/res/values/valores.xml <<'FIM'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <color name="creme">#EEF1DC</color>
+            <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
+              <item name="android:windowBackground">@android:color/black</item>
+              <item name="android:statusBarColor">@android:color/black</item>
+              <item name="android:navigationBarColor">@android:color/black</item>
+            </style>
+          </resources>
+          FIM
+
+          cat > app/res/mipmap-anydpi-v26/icone.xml <<'FIM'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/creme"/>
+            <foreground><inset android:drawable="@drawable/disco" android:inset="10%"/></foreground>
+          </adaptive-icon>
+          FIM
+
+          cat > app/src/com/records45/app/MainActivity.java <<'FIM'
+          package com.records45.app;
+
+          import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.os.SystemClock;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+            private static final String SITE = "45recordsauction.com";
+            private WebView web;
+            private long saiu;
+
+            @Override protected void onCreate(Bundle estado) {
+              super.onCreate(estado);
+              web = new WebView(this);
+              web.setBackgroundColor(Color.BLACK);
+              WebSettings s = web.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              s.setAllowFileAccess(false);
+              s.setAllowContentAccess(false);
+              // o app.js do site reconhece esta marca e mostra o aspeto de app
+              s.setUserAgentString(s.getUserAgentString() + " App45Records/1");
+              web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                  Uri u = r.getUrl();
+                  if ("https".equals(u.getScheme()) && SITE.equals(u.getHost())) return false;
+                  // eBay e Discogs abrem na app deles ou no browser
+                  if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { }
+                  }
+                  return true;
+                }
+              });
+              setContentView(web);
+              if (estado == null || web.restoreState(estado) == null) web.loadUrl("https://" + SITE + "/index.html");
+            }
+
+            @Override protected void onSaveInstanceState(Bundle estado) { super.onSaveInstanceState(estado); web.saveState(estado); }
+            @Override protected void onStop() { super.onStop(); saiu = SystemClock.elapsedRealtime(); }
+
+            // de volta a app passada mais de meia hora: vai buscar a pagina atual
+            @Override protected void onRestart() {
+              super.onRestart();
+              if (SystemClock.elapsedRealtime() - saiu > 30 * 60 * 1000L) web.reload();
+            }
+
+            @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+            @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+          }
+          FIM
+
+      - name: Construir e assinar
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -E '/[0-9.]+$' | sort -V | tail -1)
+          PL=$(ls -d "$ANDROID_HOME"/platforms/android-* | grep -E 'android-[0-9]+$' | sort -V | tail -1)
+          echo "ferramentas: $BT ; $PL"
+          cd app
+          mkdir -p classes dex gen
+          "$BT/aapt2" compile --dir res -o res.zip
+          "$BT/aapt2" link -o base.apk -I "$PL/android.jar" --manifest AndroidManifest.xml --java gen \
+            --min-sdk-version 24 --target-sdk-version 34 --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" res.zip
+          javac --release 11 -encoding UTF-8 -classpath "$PL/android.jar" -d classes $(find src gen -name '*.java')
+          "$BT/d8" --release --min-api 24 --lib "$PL/android.jar" --output dex $(find classes -name '*.class')
+          (cd dex && zip -q ../base.apk classes.dex)
+          "$BT/zipalign" -f 4 base.apk alinhada.apk
+          # chave criada na hora: uma nova construcao so se instala depois de desinstalar a anterior
+          SENHA=$(openssl rand -hex 16); echo "::add-mask::$SENHA"
+          keytool -genkeypair -keystore chave.jks -storepass "$SENHA" -keypass "$SENHA" -alias app -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=45 Records"
+          "$BT/apksigner" sign --ks chave.jks --ks-pass "pass:$SENHA" --out ../45-records.apk alinhada.apk
+          "$BT/apksigner" verify ../45-records.apk
+          "$BT/aapt2" dump badging ../45-records.apk | grep -E '^(package|launchable|targetSdk)'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 45-records
+          path: 45-records.apk
+          if-no-files-found: error
