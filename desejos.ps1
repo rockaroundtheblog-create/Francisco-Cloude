@@ -4,8 +4,11 @@
 # anuncios do que tinha, guarda-se essa data ("desde") e ele sobe para o topo da pagina.
 # Tudo (incluindo o estado para comparar) vai encriptado dentro de desejos.html com PROCURO_SENHA,
 # como em procuro.ps1. O registo da execucao e publico: nunca escrever la nomes de discos.
-# Uso: .\desejos.ps1 [-Saida desejos.html] [-Max 100]   (-Max: so os primeiros, para testar)
-param([string]$Saida, [int]$Max = 0)
+# Datas exatas ("Listed"): datas-listed.json traz as datas dos anuncios tiradas de uma pagina "Items I Want"
+# guardada no browser (importar-datas.ps1), encriptadas com o DISCOGS_TOKEN (que tambem existe no GitHub).
+# Uso: .\desejos.ps1 [-Saida desejos.html] [-Max 100] [-SoDatas]
+#   -Max: so os primeiros, para testar;  -SoDatas: junta as datas a pagina que ja existe, sem perguntar ao Discogs
+param([string]$Saida, [int]$Max = 0, [switch]$SoDatas)
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $dir = $PSScriptRoot
@@ -74,7 +77,7 @@ $ficheiro = Join-Path $dir 'desejos.html'
 if ($Saida) { $ficheiro = if ([IO.Path]::IsPathRooted($Saida)) { $Saida } else { Join-Path $dir $Saida } }
 
 # --- 1) o que se viu na execucao anterior ---
-$antes = @{}; $inicio = $null
+$antes = @{}; $inicio = $null; $velho = $null
 if (Test-Path $ficheiro) {
     $h = Ler-Texto $ficheiro
     $a = $h.IndexOf('const C={')
@@ -88,6 +91,34 @@ if (Test-Path $ficheiro) {
     }
 }
 $agora = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+# datas exatas importadas: numero do disco -> data do anuncio mais recente
+$listed = @{}
+$datasPath = Join-Path $dir 'datas-listed.json'
+if (Test-Path $datasPath) {
+    $txtD = Desencriptar (Ler-Texto $datasPath | ConvertFrom-Json) $chaves['DISCOGS_TOKEN']
+    if ($txtD) { foreach ($q in ($txtD | ConvertFrom-Json).PSObject.Properties) { $listed[$q.Name] = [string]$q.Value } }
+    else { Write-Warning 'datas-listed.json foi feito com outro DISCOGS_TOKEN: ignorado.' }
+}
+# a mais recente das duas datas (formato ISO: a ordem do texto e a ordem do tempo)
+function Mais-Recente($a, $b) { if (-not $a) { return $b }; if (-not $b) { return $a }; if ([string]::CompareOrdinal([string]$a, [string]$b) -ge 0) { return $a }; return $b }
+function Gravar-Pagina($dados) {
+    $pacote = Encriptar ($dados | ConvertTo-Json -Depth 6 -Compress) $chaves['PROCURO_SENHA']
+    $modelo = Ler-Texto (Join-Path $dir 'modelo-desejos.html')
+    $logo = Join-Path $dir 'player.gif'
+    if (Test-Path $logo) { $modelo = $modelo.Replace('src="player.gif"', 'src="data:image/gif;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($logo)) + '"') }
+    [IO.File]::WriteAllText($ficheiro, $modelo.Replace('/*CIFRA*/null', ($pacote | ConvertTo-Json -Compress)), $utf8)
+}
+if ($SoDatas) {
+    if (-not $velho) { throw 'Nao ha pagina anterior que se consiga abrir para juntar as datas.' }
+    $com = 0
+    foreach ($i in $velho.itens) {
+        $i.desde = Mais-Recente $i.desde $listed[[string]$i.id]; if ($i.desde) { $com++ }
+        $velho.estado.([string]$i.id).d = $i.desde
+    }
+    Gravar-Pagina $velho
+    Write-Host "Datas importadas: $($listed.Count); discos a venda com data: $com de $(@($velho.itens).Count)"
+    exit 0
+}
 if (-not $inicio) { $inicio = $agora }
 
 # --- 2) a wantlist ---
@@ -115,7 +146,7 @@ foreach ($w in $quero) {
     }
     $n = 0; if ($s.num_for_sale) { $n = [int]$s.num_for_sale }
     $d = Data-Nova $antes[$id] $n $agora
-    if ($d -eq $agora) { $novos++ }
+    if ($d -eq $agora) { $novos++ } elseif ($n -gt 0) { $d = Mais-Recente $d $listed[$id] }
     $estado[$id] = [ordered]@{ n = $n; d = $d }
     if ($n -gt 0) {
         $artista = (@($b.artists | ForEach-Object { $_.name -replace '\s*\(\d+\)$', '' }) -join ' / ')
@@ -137,9 +168,5 @@ Write-Host "A venda: $($itens.Count); com anuncios novos desde a ultima vez: $no
 
 # --- 4) pagina encriptada ---
 $dados = [ordered]@{ gerado = $agora; inicio = $inicio; total = $quero.Count; itens = $itens; estado = $estado }
-$pacote = Encriptar ($dados | ConvertTo-Json -Depth 6 -Compress) $chaves['PROCURO_SENHA']
-$modelo = Ler-Texto (Join-Path $dir 'modelo-desejos.html')
-$logo = Join-Path $dir 'player.gif'
-if (Test-Path $logo) { $modelo = $modelo.Replace('src="player.gif"', 'src="data:image/gif;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($logo)) + '"') }
-[IO.File]::WriteAllText($ficheiro, $modelo.Replace('/*CIFRA*/null', ($pacote | ConvertTo-Json -Compress)), $utf8)
+Gravar-Pagina $dados
 Write-Host 'Pagina Discogs Wants gerada (encriptada).'
