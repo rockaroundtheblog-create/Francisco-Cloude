@@ -30,6 +30,9 @@ on:
       - 'modelo-desejos.html'
       - 'datas-listed.json'
       - 'favicon.ico'
+      - 'app.js'
+      - 'sw.js'
+      - 'app.webmanifest'
 
 permissions:
   contents: write
@@ -146,7 +149,7 @@ jobs:
           if [ -f procuro.html ]; then cp procuro.html _site/procuro.html; fi
           if [ -f desejos.html ]; then cp desejos.html _site/desejos.html; fi
           cp CNAME _site/CNAME
-          for f in favicon.ico favicon.png apple-touch-icon.png; do if [ -f "$f" ]; then cp "$f" _site/; fi; done
+          for f in favicon.ico favicon.png apple-touch-icon.png app.js sw.js app.webmanifest icone-192.png icone-512.png icone-maskable-512.png; do if [ -f "$f" ]; then cp "$f" _site/; fi; done
 
       - name: Guardar o estado (novos, caches do Discogs, paginas)
         shell: bash
