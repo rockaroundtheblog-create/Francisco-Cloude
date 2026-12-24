@@ -28,6 +28,8 @@ on:
       - 'modelo-procuro.html'
       - 'desejos.ps1'
       - 'modelo-desejos.html'
+      - 'datas-listed.json'
+      - 'favicon.ico'
 
 permissions:
   contents: write
@@ -63,6 +65,8 @@ jobs:
             if [ "$modo" = "rapido" ] && ! echo "$mudou" | grep -qE '^procuro\.ps1$'; then privada=nao; fi
             # o mesmo para a pagina dos desejos do Discogs (desejos.ps1): demora uns 25 minutos
             if [ "$modo" = "rapido" ] && ! echo "$mudou" | grep -qE '^desejos\.ps1$'; then desejos=nao; fi
+            # carregou so as datas "Listed" (datas-listed.json): junta-as a pagina que ja existe, em segundos
+            if echo "$mudou" | grep -qE '^datas-listed\.json$' && [ "$modo" = "rapido" ]; then desejos=datas; fi
           fi
           echo "Modo: $modo"
           echo "Pagina privada: $privada"
@@ -121,7 +125,7 @@ jobs:
 
       # pagina privada com os discos da wantlist do Discogs que estao a venda (mesma palavra-passe)
       - name: Gerar a pagina dos desejos (wantlist do Discogs)
-        if: steps.modo.outputs.desejos == 'sim'
+        if: steps.modo.outputs.desejos != 'nao'
         shell: powershell
         continue-on-error: true
         env:
@@ -129,7 +133,8 @@ jobs:
           PROCURO_SENHA: ${{ secrets.PROCURO_SENHA }}
         run: |
           if (-not $env:PROCURO_SENHA) { Write-Host "Sem PROCURO_SENHA: a pagina dos desejos nao e gerada."; exit 0 }
-          .\desejos.ps1 -Saida desejos.html
+          if ('${{ steps.modo.outputs.desejos }}' -eq 'datas') { .\desejos.ps1 -Saida desejos.html -SoDatas }
+          else { .\desejos.ps1 -Saida desejos.html }
 
       # o site e preparado ANTES de mexer no git: publica sempre as paginas acabadas de gerar
       - name: Preparar o site (so as paginas e o dominio)
@@ -141,6 +146,7 @@ jobs:
           if [ -f procuro.html ]; then cp procuro.html _site/procuro.html; fi
           if [ -f desejos.html ]; then cp desejos.html _site/desejos.html; fi
           cp CNAME _site/CNAME
+          for f in favicon.ico favicon.png apple-touch-icon.png; do if [ -f "$f" ]; then cp "$f" _site/; fi; done
 
       - name: Guardar o estado (novos, caches do Discogs, paginas)
         shell: bash
