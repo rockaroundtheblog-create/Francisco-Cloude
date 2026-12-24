@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="only light">
+<title>45 Records · Discogs Wants</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One+SC&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Pagina privada: discos da wantlist do Discogs que estao a venda. Os dados vem encriptados (AES-256-CBC + HMAC-SHA256,
+   chave PBKDF2-SHA256 a partir da palavra-passe) e so sao desencriptados neste browser. */
+:root{
+  --creme:#eef1dc; --nevoa:#b8b39d; --laranja:#e5743a; --petroleo:#1f9d98; --pele:#f1e49c; --roxo:#b48ce0;
+  --display:"Bowlby One SC","Arial Black",Impact,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+html{background:#000;color-scheme:dark}
+@media (prefers-color-scheme:dark){html,body{background-color:#000;color:#eef1dc}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--creme);font:15px/1.5 var(--body);background-color:#000;
+  background-image:radial-gradient(rgba(238,241,220,.06) 1px,transparent 1.3px);background-size:6px 6px;background-attachment:fixed}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 16px 48px}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:2px solid #3b3a33;border-radius:28px 34px 30px 26px;padding:16px 22px;margin-bottom:18px}
+.logo{height:96px;width:auto;max-width:100%}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(26px,5.4vw,42px);line-height:1;margin:0}
+h1 .n{color:var(--laranja)}
+h1 .sub{display:block;font-size:.42em;color:var(--roxo);letter-spacing:.06em;margin-top:6px}
+.nav{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.nav a{font-family:var(--display);font-size:16px;letter-spacing:.04em;text-decoration:none;color:var(--creme);border:2px solid var(--creme);border-radius:999px;padding:5px 18px}
+.nav a.n-leiloes{border-color:var(--petroleo);color:var(--petroleo)}
+.nav a.n-loja{border-color:var(--laranja);color:var(--laranja)}
+.nav a.n-privado{border-color:var(--roxo);color:var(--roxo)}
+.nav a[aria-current="page"]{background:var(--roxo);color:#000}
+.nav a:hover{background:rgba(238,241,220,.1)}
+.nav a[aria-current="page"]:hover{background:var(--roxo)}
+.subnav{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.subnav a{font-size:14px;font-weight:600;text-decoration:none;color:var(--roxo);border:2px dashed var(--roxo);border-radius:999px;padding:4px 16px}
+.subnav a[aria-current="page"]{border-style:solid;background:var(--roxo);color:#000}
+/* entrada com palavra-passe */
+.porta{max-width:380px;margin:40px auto;border:2px solid var(--roxo);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.porta h2{margin:0;font-family:var(--display);font-weight:400;font-size:20px;color:var(--roxo)}
+.porta p{margin:0;font-size:13.5px;color:var(--nevoa)}
+.porta input[type=password]{font:inherit;font-size:16px;color:var(--creme);background:#000;border:2px solid var(--creme);border-radius:10px;padding:8px 12px}
+.porta label{font-size:13px;color:var(--nevoa);display:flex;gap:6px;align-items:center;justify-content:center}
+.porta button{font-family:var(--display);font-size:16px;letter-spacing:.04em;color:#000;background:var(--roxo);border:0;border-radius:999px;padding:8px 18px;cursor:pointer}
+.porta .erro{color:var(--laranja);font-size:13.5px;min-height:1.2em}
+:focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
+.tab{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--creme);background:transparent;color:var(--creme);border-radius:999px;padding:4px 13px;cursor:pointer}
+.tab:hover{background:rgba(238,241,220,.1)}
+.tab[aria-pressed="true"]{background:var(--roxo);border-color:var(--roxo);color:#000}
+.tab small{margin-left:4px;font-variant-numeric:tabular-nums;color:var(--laranja)}
+.tab[aria-pressed="true"] small{color:#000}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-bottom:16px}
+.bar .info{margin-right:auto;font-size:13px;color:var(--nevoa)}
+.bar .info a{color:var(--pele)}
+select,input[type=search]{font:inherit;font-size:14px;color:var(--creme);background:#000;border:2px solid var(--creme);border-radius:8px;padding:5px 9px}
+select option{background:#111}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;border:2px solid #3b3a33;border-radius:14px;overflow:hidden;min-width:0}
+.photo{position:relative;display:block;aspect-ratio:1;background:#1a1918;border-bottom:2px solid #3b3a33}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{width:100%;height:100%;background:radial-gradient(circle,var(--creme) 0 8%,var(--roxo) 9% 32%,#120909 33% 100%)}
+.badge{position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border-radius:4px;color:#000}
+.badge.leilao{background:var(--petroleo)}
+.badge.compra{background:var(--pele)}
+.badge.novo{left:auto;right:8px;background:var(--laranja);color:var(--creme)}
+.info2{padding:9px 11px 11px;display:flex;flex-direction:column;gap:2px}
+.tit{font-size:12.5px;line-height:1.35;font-weight:500;color:var(--creme);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tit:hover{color:var(--pele)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:4px}
+.price{font-family:var(--mono);font-weight:600;font-size:15px;color:var(--laranja)}
+.price .orig{font-family:var(--body);font-weight:400;font-size:11px;color:var(--nevoa)}
+.small{font-size:12px;color:var(--nevoa)}
+.left{font-size:12px;font-weight:600;color:var(--petroleo)}
+.left.soon{color:var(--laranja)}
+.resumo{text-align:center;color:var(--nevoa);font-size:14px;margin:-4px 0 14px}
+.resumo b{color:var(--creme)}
+#pesquisa{max-width:100%}
+.busca{font-size:11.5px;color:var(--roxo);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mais{grid-column:1/-1;display:flex;justify-content:center;padding:18px 0}
+.empty{grid-column:1/-1;padding:28px;text-align:center;color:var(--nevoa)}
+.rodape{margin-top:30px;padding-top:14px;border-top:1px solid #3b3a33;text-align:center;font-size:12px;color:var(--nevoa)}
+.rodape button{font:inherit;font-size:12px;color:var(--pele);background:none;border:0;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="logo" src="player.gif" alt="" width="205" height="257">
+    <h1><span class="n">45</span> Records<span class="sub">Discogs · all items I want (private)</span></h1>
+  </header>
+  <nav class="nav" aria-label="Pages">
+    <a href="index.html" class="n-leiloes">eBay Auctions</a>
+    <a href="loja.html" class="n-loja">My Shop</a>
+    <a href="procuro.html" class="n-privado" aria-current="page">&#128274; Private</a>
+  </nav>
+  <nav class="subnav" aria-label="Private pages" id="subnav">
+    <a href="procuro.html">eBay Searches</a>
+    <a href="desejos.html" aria-current="page">Discogs Wants</a>
+  </nav>
+  <form class="porta" id="porta">
+    <h2>Private page</h2>
+    <p>Enter the password to see the records from my Discogs wantlist that are for sale.</p>
+    <input type="password" id="senha" autocomplete="current-password" aria-label="Password" required>
+    <label><input type="checkbox" id="lembrar"> Remember on this device</label>
+    <button type="submit">Open</button>
+    <div class="erro" id="erro" role="alert"></div>
+  </form>
+  <main id="conteudo" hidden>
+    <p class="resumo" id="resumo"></p>
+    <div class="bar">
+      <span class="info" id="info"></span>
+      <input type="search" id="filtro" placeholder="Artist, title, label, style…" aria-label="Filter">
+      <select id="ordem" aria-label="Sort">
+        <option value="novo">Newly listed</option>
+        <option value="precoAsc">Lowest price</option>
+        <option value="precoDesc">Highest price</option>
+        <option value="artista">Artist A–Z</option>
+      </select>
+    </div>
+    <div class="grid" id="list"></div>
+    <footer class="rodape">Updated <span id="gerado"></span> · <button type="button" id="sair">Lock this page</button></footer>
+  </main>
+</div>
+<script>
+const C=/*CIFRA*/null;
+const $=id=>document.getElementById(id);
+let D=null, mostrarN=60; const POR_PAGINA=60;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abrir(senha){
+  const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey("raw",enc.encode(senha),"PBKDF2",false,["deriveBits"]);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:b64(C.sal),iterations:C.voltas,hash:"SHA-256"},base,512));
+  const kAes=await crypto.subtle.importKey("raw",bits.slice(0,32),"AES-CBC",false,["decrypt"]);
+  const kMac=await crypto.subtle.importKey("raw",bits.slice(32),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+  const iv=b64(C.iv),dados=b64(C.dados),junto=new Uint8Array(iv.length+dados.length);junto.set(iv);junto.set(dados,iv.length);
+  if(!await crypto.subtle.verify("HMAC",kMac,b64(C.mac),junto))throw new Error("senha");
+  const claro=await crypto.subtle.decrypt({name:"AES-CBC",iv},kAes,dados);
+  return JSON.parse(new TextDecoder().decode(claro));
+}
+async function entrar(senha,lembrar){
+  $("erro").textContent="Opening…";
+  try{D=await abrir(senha)}catch(e){$("erro").textContent=e.message==="senha"?"Wrong password.":"This browser cannot open the page.";try{localStorage.removeItem("w45:s");sessionStorage.removeItem("w45:s")}catch{};return}
+  // a sessao serve para passar entre as duas paginas privadas sem escrever a palavra-passe outra vez
+  try{sessionStorage.setItem("w45:s",senha);if(lembrar)localStorage.setItem("w45:s",senha)}catch{}
+  $("porta").hidden=true;$("conteudo").hidden=false;mostrar();
+}
+$("porta").addEventListener("submit",e=>{e.preventDefault();entrar($("senha").value,$("lembrar").checked)});
+$("sair").onclick=()=>{try{localStorage.removeItem("w45:s");sessionStorage.removeItem("w45:s")}catch{};location.reload()};
+const money=(v,c)=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:c||"EUR"}).format(v)}catch{return v+" "+c}};
+const dia=s=>new Date(s).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const ms=s=>s?new Date(s).getTime():0;
+function mostrar(){
+  $("gerado").textContent=new Date(D.gerado).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+  const r=$("resumo");r.innerHTML="";
+  const b1=document.createElement("b");b1.textContent=D.itens.length;r.append(b1,` of my ${D.total} wanted records are for sale on Discogs`);
+  const inf=$("info");inf.textContent="";
+  // a lista do proprio Discogs, com a data exata de cada anuncio
+  inf.append(Object.assign(document.createElement("a"),{href:"https://www.discogs.com/shop/mywants/",target:"_blank",rel:"noopener",textContent:"Open on Discogs (exact listing dates)"}));
+  lista();
+}
+function lista(){
+  const L=$("list");L.innerHTML="";
+  const f=$("filtro").value.trim().toLowerCase(),o=$("ordem").value;
+  const nome=i=>i.artista+" – "+i.titulo;
+  const it=D.itens.filter(i=>!f||[i.artista,i.titulo,i.editora,i.cat,i.styles.join(" ")].join(" ").toLowerCase().includes(f));
+  const px=(i,vazio)=>i.preco==null?vazio:i.preco;
+  // "novo": primeiro os discos em que apareceram anuncios novos, do mais recente para o mais antigo;
+  // depois os que ja estavam a venda quando a pagina comecou (sem data), pelos que juntei a wantlist ha menos tempo
+  it.sort(o==="precoAsc"?(a,b)=>px(a,Infinity)-px(b,Infinity):o==="precoDesc"?(a,b)=>px(b,-1)-px(a,-1):o==="artista"?(a,b)=>nome(a).localeCompare(nome(b)):
+    (a,b)=>ms(b.desde)-ms(a.desde)||ms(b.juntei)-ms(a.juntei));
+  if(!it.length){L.innerHTML='<div class="empty">Nothing found right now.</div>';return}
+  const total=it.length;
+  for(const i of it.slice(0,mostrarN))L.append(cartao(i,nome(i)));
+  if(total>mostrarN){
+    const d=document.createElement("div");d.className="mais";
+    const b=document.createElement("button");b.type="button";b.className="tab";b.textContent=`Show more (${total-mostrarN} left)`;
+    b.onclick=()=>{mostrarN+=POR_PAGINA;lista()};d.append(b);L.append(d);
+    try{const ob=new IntersectionObserver(([e])=>{if(e.isIntersecting){ob.disconnect();b.click()}},{rootMargin:"400px"});ob.observe(d)}catch{}
+  }
+}
+function cartao(i,nome){
+  // abre os anuncios deste disco no Discogs, os mais recentes primeiro
+  const url="https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc";
+  const c=document.createElement("div");c.className="card";
+  const a=Object.assign(document.createElement("a"),{className:"photo",href:url,target:"_blank",rel:"noopener",title:nome});
+  a.append(i.img&&!i.img.includes("spacer.gif")?Object.assign(document.createElement("img"),{src:i.img,alt:nome,loading:"lazy"}):Object.assign(document.createElement("div"),{className:"ph"}));
+  if(i.desde&&Date.now()-ms(i.desde)<1728e5){const n=document.createElement("span");n.className="badge novo";n.textContent="new";a.append(n)}
+  const inf=document.createElement("div");inf.className="info2";
+  const txt=(cls,s)=>{if(!s)return;const e=document.createElement("div");e.className=cls;e.textContent=s;inf.append(e)};
+  const t=Object.assign(document.createElement("a"),{className:"tit",href:url,target:"_blank",rel:"noopener"});t.textContent=nome;inf.append(t);
+  const r=document.createElement("div");r.className="row";
+  const pr=document.createElement("span");pr.className="price";pr.textContent=i.preco==null?"":"from "+money(i.preco,i.moeda);
+  const q=document.createElement("span");q.className="small";q.textContent=i.n+" for sale";r.append(pr,q);inf.append(r);
+  if(i.desde)txt("left","new listing "+dia(i.desde));
+  txt("small",[i.editora,i.cat,i.ano].filter(Boolean).join(" · "));
+  txt("small",i.formato);
+  txt("busca",i.styles.join(", "));
+  c.append(a,inf);return c;
+}$("ordem").addEventListener("change",()=>{mostrarN=POR_PAGINA;lista()});
+$("filtro").addEventListener("input",()=>{mostrarN=POR_PAGINA;lista()});
+if(!C){$("erro").textContent="This page is the template. Run desejos.ps1 to build desejos.html."}
+else{let s=null,l=false;try{s=localStorage.getItem("w45:s");l=!!s;s=s||sessionStorage.getItem("w45:s")}catch{};if(s){$("lembrar").checked=l;entrar(s,l)}}
+</script>
+</body>
+</html>

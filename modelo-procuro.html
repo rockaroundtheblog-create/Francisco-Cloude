@@ -36,7 +36,11 @@ h1 .sub{display:block;font-size:.42em;color:var(--roxo);letter-spacing:.06em;mar
 .nav a.n-privado{border-color:var(--roxo);color:var(--roxo)}
 .nav a[aria-current="page"]{background:var(--roxo);color:#000}
 .nav a:hover{background:rgba(238,241,220,.1)}
-.nav a[aria-current="page"]:hover{background:var(--roxo)}/* entrada com palavra-passe */
+.nav a[aria-current="page"]:hover{background:var(--roxo)}
+.subnav{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.subnav a{font-size:14px;font-weight:600;text-decoration:none;color:var(--roxo);border:2px dashed var(--roxo);border-radius:999px;padding:4px 16px}
+.subnav a[aria-current="page"]{border-style:solid;background:var(--roxo);color:#000}
+/* entrada com palavra-passe */
 .porta{max-width:380px;margin:40px auto;border:2px solid var(--roxo);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}
 .porta h2{margin:0;font-family:var(--display);font-weight:400;font-size:20px;color:var(--roxo)}
 .porta p{margin:0;font-size:13.5px;color:var(--nevoa)}
@@ -94,7 +98,12 @@ select option{background:#111}
     <a href="index.html" class="n-leiloes">eBay Auctions</a>
     <a href="loja.html" class="n-loja">My Shop</a>
     <a href="procuro.html" class="n-privado" aria-current="page">&#128274; Private</a>
-  </nav>  <form class="porta" id="porta">
+  </nav>
+  <nav class="subnav" aria-label="Private pages" id="subnav">
+    <a href="procuro.html" aria-current="page">eBay Searches</a>
+    <a href="desejos.html">Discogs Wants</a>
+  </nav>
+  <form class="porta" id="porta">
     <h2>Private page</h2>
     <p>Enter the password to see the results of my saved eBay searches.</p>
     <input type="password" id="senha" autocomplete="current-password" aria-label="Password" required>
@@ -141,12 +150,13 @@ async function abrir(senha){
 }
 async function entrar(senha,lembrar){
   $("erro").textContent="Opening…";
-  try{D=await abrir(senha)}catch(e){$("erro").textContent=e.message==="senha"?"Wrong password.":"This browser cannot open the page.";try{localStorage.removeItem("w45:s")}catch{};return}
-  if(lembrar){try{localStorage.setItem("w45:s",senha)}catch{}}
+  try{D=await abrir(senha)}catch(e){$("erro").textContent=e.message==="senha"?"Wrong password.":"This browser cannot open the page.";try{localStorage.removeItem("w45:s");sessionStorage.removeItem("w45:s")}catch{};return}
+  // a sessao serve para passar entre as duas paginas privadas sem escrever a palavra-passe outra vez
+  try{sessionStorage.setItem("w45:s",senha);if(lembrar)localStorage.setItem("w45:s",senha)}catch{}
   $("porta").hidden=true;$("conteudo").hidden=false;mostrar();
 }
 $("porta").addEventListener("submit",e=>{e.preventDefault();entrar($("senha").value,$("lembrar").checked)});
-$("sair").onclick=()=>{try{localStorage.removeItem("w45:s")}catch{};location.reload()};
+$("sair").onclick=()=>{try{localStorage.removeItem("w45:s");sessionStorage.removeItem("w45:s")}catch{};location.reload()};
 const money=(v,c)=>{try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:c||"EUR"}).format(v)}catch{return v+" "+c}};
 const emEuros=i=>{if(!i.moeda||i.moeda==="EUR")return i.preco;const t=D.cambio&&D.cambio[i.moeda];return t?i.preco/t:i.preco};
 let nomes=null;try{nomes=new Intl.DisplayNames(["en"],{type:"region"})}catch{}
@@ -188,7 +198,8 @@ function lista(){
     b.onclick=()=>{mostrarN+=POR_PAGINA;lista()};d.append(b);L.append(d);
     try{const ob=new IntersectionObserver(([e])=>{if(e.isIntersecting){ob.disconnect();b.click()}},{rootMargin:"400px"});ob.observe(d)}catch{}
   }
-}function cartao(i){
+}
+function cartao(i){
   const c=document.createElement("div");c.className="card";
   const a=Object.assign(document.createElement("a"),{className:"photo",href:i.url,target:"_blank",rel:"noopener",title:i.titulo});
   a.append(i.img?Object.assign(document.createElement("img"),{src:i.img,alt:i.titulo,loading:"lazy"}):Object.assign(document.createElement("div"),{className:"ph"}));
@@ -209,7 +220,7 @@ function lista(){
 ["tipo","ordem"].forEach(id=>$(id).addEventListener("change",()=>{mostrarN=POR_PAGINA;lista()}));
 $("filtro").addEventListener("input",()=>{mostrarN=POR_PAGINA;lista()});
 if(!C){$("erro").textContent="This page is the template. Run procuro.ps1 to build procuro.html."}
-else{let s=null;try{s=localStorage.getItem("w45:s")}catch{};if(s){$("lembrar").checked=true;entrar(s,true)}}
+else{let s=null,l=false;try{s=localStorage.getItem("w45:s");l=!!s;s=s||sessionStorage.getItem("w45:s")}catch{};if(s){$("lembrar").checked=l;entrar(s,l)}}
 </script>
 </body>
 </html>

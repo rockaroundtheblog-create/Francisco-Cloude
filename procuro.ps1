@@ -100,7 +100,7 @@ if ($Demo) {
         $pesquisas += [pscustomobject]@{ nome = $nome; q = $q; cat = $cat; tipo = $tipo; min = $min; max = $max; mercado = $mercado; url = $url; vend = $vend }
     }
 }
-Write-Host "Pesquisas guardadas: $($pesquisas.Count)$(if ($semPalavras.Count) { " (fora, sem palavras: " + ($semPalavras -join ', ') + ")" })"
+Write-Host "Pesquisas guardadas: $($pesquisas.Count)$(if ($semPalavras.Count) { " (fora, sem palavras: $($semPalavras.Count))" })"   # registo publico: sem nomes
 
 # Palavras de uma pesquisa do eBay -> regra para o titulo. Sintaxe do eBay:
 #   palavras soltas = todas obrigatorias; "frase exata"; (a,b,c) = uma delas; -palavra = proibida.
@@ -141,7 +141,7 @@ function Titulo-Condiz($titulo, $regra) {
 }
 # --- 2) correr cada pesquisa (Browse API) ---
 $reNaoDisco = '(?i)\b(t-?shirts?|tee\s*shirt|shirts?|hoodie|sweat\s*shirt|jumper|sweater|blouse|paperback|hardcover|hardback|book\s+by|postcards?|posters?|tin\s+sign|metal\s+sign|enamel\s+sign|magazine|comic|annual\s+19\d\d|mug|keyring|key\s*chain|sticker|patch|badge|pin\s*badge|dvd|blu-?ray|cassette|cd\b|mtg|magic\s+the\s+gathering|trading\s+cards?|pokemon|yu-?gi-?oh|card\s+game)'
-$resultado = @(); $erros = @()
+$resultado = @(); $erros = @(); $totalItens = 0; $comItens = 0
 if (-not $Demo) { $token = Obter-Token }
 foreach ($ps in $pesquisas) {
     $itens = @()
@@ -186,9 +186,9 @@ foreach ($ps in $pesquisas) {
                 }
             }
         }
-    } catch { $erros += "$($ps.nome): $($_.Exception.Message)"; Write-Warning $erros[-1] }
+    } catch { $erros += "$($ps.nome): $($_.Exception.Message)"; Write-Warning "Uma pesquisa falhou: $($_.Exception.Message)" }
     $resultado += [ordered]@{ nome = $ps.nome; url = $ps.url; tipo = $ps.tipo; itens = @($itens) }
-    Write-Host "  $($ps.nome): $($itens.Count)$(if ($fora) { " (fora: $fora sem as palavras no titulo)" })"
+    $totalItens += $itens.Count; if ($itens.Count) { $comItens++ }
 }
 
 # cambio do dia (BCE), para mostrar tudo em euros
@@ -223,4 +223,5 @@ if (Test-Path $logo) { $modelo = $modelo.Replace('src="player.gif"', 'src="data:
 $ficheiro = Join-Path $dir 'procuro.html'
 if ($Saida) { $ficheiro = if ([IO.Path]::IsPathRooted($Saida)) { $Saida } else { Join-Path $dir $Saida } }
 [IO.File]::WriteAllText($ficheiro, $modelo.Replace('/*CIFRA*/null', ($pacote | ConvertTo-Json -Compress)), $utf8)
-Write-Host "Pagina privada gerada (encriptada): $ficheiro"
+Write-Host "Pesquisas com resultados: $comItens; anuncios: $totalItens; falhadas: $($erros.Count)"
+Write-Host "Pagina privada gerada (encriptada)."
