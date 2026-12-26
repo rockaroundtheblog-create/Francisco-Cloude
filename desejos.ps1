@@ -104,7 +104,7 @@ if (Test-Path $ficheiro) {
     }
 }
 $agora = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-# anuncios importados: numero do disco -> anuncios { d = data, num, p = pais de envio, s = quando se guardou a pagina, v = preco na moeda c, e = em euros }, o mais recente primeiro
+# anuncios importados: numero do disco -> anuncios { d = data, num, p = pais de envio, s = quando se guardou a pagina, v = preco na moeda c, e = em euros, m = estado do disco, k = da capa }, o mais recente primeiro
 $listed = @{}
 $datasPath = Join-Path $dir 'datas-listed.json'
 if (Test-Path $datasPath) {
@@ -168,6 +168,7 @@ foreach ($w in $quero) {
             try { $l = Pedir-Json "https://api.discogs.com/marketplace/listings/$($x.num)?curr_abbr=EUR" } catch { continue }
             if ($l.status -ne 'For Sale') { continue }
             if ($l.ships_from) { $x.p = [string]$l.ships_from }
+            $x | Add-Member -NotePropertyMembers @{ m = [string]$l.condition; k = [string]$l.sleeve_condition } -Force
             if ($l.original_price) { $x | Add-Member -NotePropertyMembers @{ c = [string]$l.original_price.curr_abbr; v = $l.original_price.value; e = $l.price.value } -Force }
             $todos += $x
         }

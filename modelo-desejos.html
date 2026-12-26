@@ -87,6 +87,7 @@ select option{background:#111}
 .price{font-family:var(--mono);font-weight:600;font-size:15px;color:var(--laranja)}
 .price .orig{font-family:var(--body);font-weight:400;font-size:11px;color:var(--nevoa)}
 .small{font-size:12px;color:var(--nevoa)}
+.estado b{color:var(--creme);font-weight:600}
 .left{font-size:12px;font-weight:600;color:var(--petroleo)}
 .left.soon{color:var(--laranja)}
 .resumo{text-align:center;color:var(--nevoa);font-size:14px;margin:-4px 0 14px}
@@ -218,6 +219,8 @@ function lista(){
     try{const ob=new IntersectionObserver(([e])=>{if(e.isIntersecting){ob.disconnect();b.click()}},{rootMargin:"400px"});ob.observe(d)}catch{}
   }
 }
+// "Very Good Plus (VG+)" -> VG+; "Near Mint (NM or M-)" -> NM; "Generic", "No Cover" e "Not Graded" ficam como estao
+const nota=s=>{const m=/\(([^)]+)\)\s*$/.exec(s);return m?m[1].split(" ")[0]:s};
 function cartao(i,nome){
   // abre o proprio anuncio; se o Discogs nao deu o numero dele, abre os anuncios deste disco (os mais recentes primeiro)
   const an=anuncioDe(i),desde=dataDe(i),url=an?"https://www.discogs.com/shop/item/"+an.num:"https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc";
@@ -236,7 +239,11 @@ function cartao(i,nome){
   const q=Object.assign(document.createElement("a"),{className:"small todos",href:"https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc",target:"_blank",rel:"noopener",textContent:i.n+" for sale"});r.append(pr,q);inf.append(r);
   if(desde)txt("left","listed "+dia(desde));
   if(an&&an.p)txt("small","Ships from "+an.p);
-  txt("small",[i.editora,i.cat,i.ano].filter(Boolean).join(" · "));
+  if(an&&(an.m||an.k)){
+    const e=document.createElement("div");e.className="small estado";
+    [["Media",an.m],["Sleeve",an.k]].filter(x=>x[1]).forEach(([n,v],k)=>{const b=document.createElement("b");b.textContent=nota(v);b.title=v;e.append((k?" · ":"")+n+" ",b)});
+    inf.append(e);
+  }
   txt("small",i.formato);
   txt("busca",i.styles.join(", "));
   c.append(a,inf);return c;
