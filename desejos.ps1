@@ -73,6 +73,19 @@ function Data-Nova($antes, [int]$n, $agora) {
     return $antes.d
 }
 
+# o anuncio importado mais recente, se for ele o que se viu em $d; $null se $d for de outro anuncio, de que nao se sabe o numero.
+# $d e a hora em que se deu pelo anuncio, sempre depois da hora em que foi posto a venda.
+function Anuncio-Certo($d, $todos, $agora, $anterior) {
+    $x = @($todos | Where-Object { $_ }) | Select-Object -First 1
+    if (-not $x) { return $null }
+    if (-not $d -or [string]::CompareOrdinal([string]$d, $x.d) -le 0) { return $x }
+    # visto agora mesmo, e o importado foi posto a venda depois da execucao anterior: e esse
+    if ($d -eq $agora) { if ($anterior -and [string]::CompareOrdinal($x.d, [string]$anterior) -gt 0) { return $x }; return $null }
+    # a pagina do Discogs foi guardada depois de se dar por ele, e mostra um anuncio dessa altura (ate 2 dias antes)
+    if ($x.s -and [string]::CompareOrdinal([string]$d, $x.s) -le 0 -and ([DateTimeOffset]::Parse($d) - [DateTimeOffset]::Parse($x.d)).TotalHours -le 48) { return $x }
+    return $null
+}
+
 $ficheiro = Join-Path $dir 'desejos.html'
 if ($Saida) { $ficheiro = if ([IO.Path]::IsPathRooted($Saida)) { $Saida } else { Join-Path $dir $Saida } }
 
@@ -91,7 +104,7 @@ if (Test-Path $ficheiro) {
     }
 }
 $agora = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-# anuncios importados: numero do disco -> anuncios { d = data, num, p = pais de envio }, o mais recente primeiro
+# anuncios importados: numero do disco -> anuncios { d = data, num, p = pais de envio, s = quando se guardou a pagina }, o mais recente primeiro
 $listed = @{}
 $datasPath = Join-Path $dir 'datas-listed.json'
 if (Test-Path $datasPath) {
@@ -110,9 +123,7 @@ if ($SoDatas) {
     if (-not $velho) { throw 'Nao ha pagina anterior que se consiga abrir para juntar as datas.' }
     $com = 0
     foreach ($i in $velho.itens) {
-        $todos = @($listed[[string]$i.id] | Where-Object { $_ }); $an = $todos | Select-Object -First 1
-        # se entretanto se viu um anuncio mais novo do que o importado, nao se sabe o numero dele
-        if ($an -and $i.desde -and [string]::CompareOrdinal([string]$i.desde, $an.d) -gt 0) { $an = $null }
+        $todos = @($listed[[string]$i.id] | Where-Object { $_ }); $an = Anuncio-Certo $i.desde $todos
         if ($an) { $i.desde = $an.d }; if ($i.desde) { $com++ }
         $i | Add-Member -NotePropertyMembers @{ anuncio = $an; anuncios = $todos } -Force
         $velho.estado.([string]$i.id).d = $i.desde
@@ -160,7 +171,7 @@ foreach ($w in $quero) {
             $todos += $x
         }
         # o cartao abre o mais recente, a nao ser que se tenha visto depois outro anuncio (de que nao se sabe o numero)
-        if ($todos.Count -and -not ($d -and [string]::CompareOrdinal([string]$d, $todos[0].d) -gt 0)) { $an = $todos[0]; $d = $an.d }
+        $an = Anuncio-Certo $d $todos $agora $velho.gerado; if ($an) { $d = $an.d }
     }
     $estado[$id] = [ordered]@{ n = $n; d = $d }
     if ($n -gt 0) {
