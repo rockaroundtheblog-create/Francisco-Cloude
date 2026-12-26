@@ -61,6 +61,11 @@ h1 .sub{display:block;font-size:.42em;color:var(--roxo);letter-spacing:.06em;mar
 .tab[aria-pressed="true"]{background:var(--roxo);border-color:var(--roxo);color:#000}
 .tab small{margin-left:4px;font-variant-numeric:tabular-nums;color:var(--laranja)}
 .tab[aria-pressed="true"] small{color:#000}
+/* paises: botoes iguais aos da pagina dos leiloes, com a cor desta pagina */
+.paises{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 14px;padding-top:14px;border-top:1px solid #3b3a33}
+.paises .rotulo{flex-basis:100%;text-align:center;font-family:var(--display);font-weight:400;font-size:18px;letter-spacing:.04em;color:var(--roxo);margin-bottom:4px}
+.tab.pais{font-size:15px;padding:5px 14px}
+.tab.pais small{font-size:13px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-bottom:16px}
 .bar .info{margin-right:auto;font-size:13px;color:var(--nevoa)}
 .bar .info a{color:var(--pele)}
@@ -120,10 +125,10 @@ a.todos:hover{color:var(--pele)}
   </form>
   <main id="conteudo" hidden>
     <p class="resumo" id="resumo"></p>
+    <div class="paises" id="paises"></div>
     <div class="bar">
       <span class="info" id="info"></span>
       <input type="search" id="filtro" placeholder="Artist, title, label, style…" aria-label="Filter">
-      <select id="pais" aria-label="Ships from"></select>
       <select id="ordem" aria-label="Sort">
         <option value="novo">Newly listed</option>
         <option value="precoAsc">Lowest price</option>
@@ -171,10 +176,17 @@ const anuncioDe=i=>paisSel&&paisSel!==SEM?(i.anuncios||[]).find(a=>a.p===paisSel
 const dataDe=i=>{const a=anuncioDe(i);return a?a.d:i.desde};
 function paises(){
   const c=new Map();for(const i of D.itens)for(const p of paisesDe(i))c.set(p,(c.get(p)||0)+1);
-  const S=$("pais");S.innerHTML="";S.append(new Option("Ships from: all","" ));
-  [...c.entries()].sort((a,b)=>(a[0]===SEM)-(b[0]===SEM)||b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([p,n])=>S.append(new Option(`${p===SEM?"Unknown":p} (${n})`,p)));
   if(paisSel&&!c.has(paisSel))paisSel="";
-  S.value=paisSel;
+  const P=$("paises");P.innerHTML="";
+  P.append(Object.assign(document.createElement("div"),{className:"rotulo",textContent:"Ships from"}));
+  const botao=(v,nome,n)=>{
+    const b=Object.assign(document.createElement("button"),{type:"button",className:"tab pais",textContent:nome});
+    b.append(Object.assign(document.createElement("small"),{textContent:n}));b.setAttribute("aria-pressed",v===paisSel);
+    b.onclick=()=>{paisSel=v;mostrarN=POR_PAGINA;paises();lista()};P.append(b);
+  };
+  botao("","All countries",D.itens.length);
+  // do que tem mais discos para o que tem menos; os que nao se sabe, no fim
+  [...c.entries()].sort((a,b)=>(a[0]===SEM)-(b[0]===SEM)||b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([p,n])=>botao(p,p===SEM?"Unknown":p,n));
 }
 function mostrar(){
   $("gerado").textContent=new Date(D.gerado).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
@@ -226,7 +238,7 @@ function cartao(i,nome){
   txt("small",i.formato);
   txt("busca",i.styles.join(", "));
   c.append(a,inf);return c;
-}$("pais").addEventListener("change",()=>{paisSel=$("pais").value;mostrarN=POR_PAGINA;lista()});
+}
 $("ordem").addEventListener("change",()=>{mostrarN=POR_PAGINA;lista()});
 $("filtro").addEventListener("input",()=>{mostrarN=POR_PAGINA;lista()});
 if(!C){$("erro").textContent="This page is the template. Run desejos.ps1 to build desejos.html."}
