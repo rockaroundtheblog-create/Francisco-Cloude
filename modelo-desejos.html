@@ -203,7 +203,7 @@ function lista(){
   const f=$("filtro").value.trim().toLowerCase(),o=$("ordem").value;
   const nome=i=>i.artista+" – "+i.titulo;
   const it=D.itens.filter(i=>(!paisSel||paisesDe(i).includes(paisSel))&&(!f||[i.artista,i.titulo,i.editora,i.cat,i.styles.join(" ")].join(" ").toLowerCase().includes(f)));
-  const px=(i,vazio)=>i.preco==null?vazio:i.preco;
+  const px=(i,vazio)=>{const a=anuncioDe(i),v=a&&a.e!=null?a.e:i.preco;return v==null?vazio:v};
   // "novo": primeiro os discos em que apareceram anuncios novos, do mais recente para o mais antigo;
   // depois os que ja estavam a venda quando a pagina comecou (sem data), pelos que juntei a wantlist ha menos tempo
   it.sort(o==="precoAsc"?(a,b)=>px(a,Infinity)-px(b,Infinity):o==="precoDesc"?(a,b)=>px(b,-1)-px(a,-1):o==="artista"?(a,b)=>nome(a).localeCompare(nome(b)):
@@ -229,7 +229,9 @@ function cartao(i,nome){
   const txt=(cls,s)=>{if(!s)return;const e=document.createElement("div");e.className=cls;e.textContent=s;inf.append(e)};
   const t=Object.assign(document.createElement("a"),{className:"tit",href:url,target:"_blank",rel:"noopener"});t.textContent=nome;inf.append(t);
   const r=document.createElement("div");r.className="row";
-  const pr=document.createElement("span");pr.className="price";pr.textContent=i.preco==null?"":"from "+money(i.preco,i.moeda);
+  const pr=document.createElement("span");pr.className="price";
+  // o preco do anuncio que o cartao abre, tal como o vendedor o pos; se nao se sabe qual e, o mais baixo ("from", se houver varios)
+  pr.textContent=an&&an.v!=null?money(an.v,an.c):i.preco==null?"":(i.n>1?"from ":"")+money(i.preco,i.moeda);
   // "N for sale" abre todos os exemplares deste disco
   const q=Object.assign(document.createElement("a"),{className:"small todos",href:"https://www.discogs.com/sell/release/"+i.id+"?sort=listed%2Cdesc",target:"_blank",rel:"noopener",textContent:i.n+" for sale"});r.append(pr,q);inf.append(r);
   if(desde)txt("left","listed "+dia(desde));
